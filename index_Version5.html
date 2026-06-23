@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>GK Dive Reaction — Space rules out Lows</title>
+<style>
+  :root{
+    --size: min(92vw,1000px);
+    --gap: 10px;
+    --red: #c43a3a;
+    --green: #2db84d;
+    --bg: #0b0b0b;
+    --panel: #111213;
+    --text: #eee;
+    --grid-w: 16;
+    --grid-h: 9;
+  }
+  *{box-sizing:border-box}
+  body{
+    background: linear-gradient(180deg,#070707,var(--bg));
+    color:var(--text);
+    font-family: system-ui,Segoe UI,Roboto,Helvetica,Arial;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    margin:0;
+    padding:12px;
+  }
+  .wrap{
+    width:var(--size);
+    max-width:100%;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    padding:14px;
+    border-radius:12px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6);
+    display:grid;
+    grid-template-columns: 1fr 360px;
+    gap:14px;
+    align-items:start;
+  }
+
+  .game-area{
+    background:var(--panel);
+    padding:12px;
+    border-radius:10px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+
+  .grid-wrap{
+    width:100%;
+    aspect-ratio: calc(var(--grid-w) / var(--grid-h));
+    display:block;
+  }
+
+  .grid{
+    width:100%;
+    height:100%;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    grid-template-rows:1fr 1fr;
+    gap:var(--gap);
+    align-items:stretch;
+  }
+
+  .sq{
+    background:var(--red);
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:#fff;
+    font-weight:700;
+    text-align:center;
+    padding:10px;
+    user-select:none;
+    transition:transform .12s ease, box-shadow .12s ease, background .12s ease;
+    font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  }
+  .sq .label{display:block}
+  .sq.active{
+    background:var(--green);
+    box-shadow: 0 10px 26px rgba(45,184,77,.22), inset 0 -6px 18px rgba(0,0,0,.18);
+    transform: translateY(-4px);
+  }
+
+  .panel{
+    background:transparent;
+    padding:8px;
+    border-radius:8px;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .instructions{
+    background:rgba(255,255,255,0.02);
+    padding:10px;
+    border-radius:8px;
+    font-size:0.92rem;
+    line-height:1.32;
+  }
+  .stats{
+    background:rgba(255,255,255,0.03);
+    padding:10px;
+    border-radius:8px;
+    font-family:monospace;
+    font-size:0.95rem;
+  }
+  .controls {
+    display:flex;
+    gap:8px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  button { padding:8px 10px; border-radius:6px; background:#222; color:var(--text); border:1px solid rgba(255,255,255,0.04); cursor:pointer;}
+  button:active{transform:translateY(1px)}
+  select, input[type=number], input[type=range] { background:#0f0f10; color:var(--text); border:1px solid rgba(255,255,255,0.04); padding:6px 8px; border-radius:6px;}
+  .small { font-size:0.88rem; color:#bbb }
+  label.inline { display:flex; align-items:center; gap:6px; }
+  .control-row { display:flex; gap:8px; align-items:center; justify-content:space-between; }
+  footer{margin-top:6px; font-size:0.88rem; color:#bbb}
+  .ok{ color:#9fffa7}
+  .bad{ color:#ff9b9b}
+
+  @media (max-width:920px){
+    .wrap{ grid-template-columns: 1fr; }
+    .panel{ order:2 }
+    .game-area{ order:1 }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="game-area">
+      <div class="grid-wrap">
+        <div class="grid" id="grid">
+          <div class="sq" data-pos="tl"><span class="label">High Left<br>(A + m2 + SPACE)</span></div>
+          <div class="sq" data-pos="tr"><span class="label">High Right<br>(D + m2 + SPACE)</span></div>
+          <div class="sq" data-pos="bl"><span class="label">Low Left<br>(A + m2)</span></div>
+          <div class="sq" data-pos="br"><span class="label">Low Right<br>(D + m2)</span></div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; justify-content:space-between;">
+        <div style="font-size:0.95rem; color:#ddd; font-weight:600">GK Dive Reaction</div>
+        <div style="font-size:0.85rem; color:#bbb">Tip: hold right mouse (m2) or "M"</div>
+      </div>
+
+      <footer id="message">Status: idle</footer>
+    </div>
+
+    <div class="panel">
+      <div class="instructions">
+        <strong>How to play</strong>
+        <ul>
+          <li>All 4 squares start red. One will randomly turn green.</li>
+          <li>When a square turns green perform the correct combo while active:</li>
+          <li><em>High Left</em> = m2 (right mouse) + A + SPACE</li>
+          <li><em>Low Left</em>  = m2 + A (SPACE must NOT be pressed)</li>
+          <li><em>High Right</em>= m2 + D + SPACE</li>
+          <li><em>Low Right</em> = m2 + D (SPACE must NOT be pressed)</li>
+          <li>Important: when SPACE is held, low dives are ruled out — only high dives can succeed.</li>
+        </ul>
+      </div>
+
+      <div class="stats" id="stats">
+        Attempts: 0<br>
+        Successes: 0<br>
+        Failures: 0<br>
+        Best RT: - ms<br>
+        Last RT: - ms
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px;">
+        <div class="controls">
+          <button id="startBtn">Start</button>
+          <button id="stopBtn" disabled>Stop</button>
+          <label class="inline small">Layout:
+            <select id="ratioSelect" title="Choose layout aspect ratio" style="margin-left:6px">
+              <option value="16x9" selected>16:9</option>
+              <option value="9x16">9:16</option>
+              <option value="1x1">1:1</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="display:grid; gap:8px;">
+          <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
+            <label class="inline">Difficulty:
+              <select id="difficultySelect" style="margin-left:6px">
+                <option value="easy">Easy</option>
+                <option value="normal" selected>Normal</option>
+                <option value="hard">Hard</option>
+                <option value="veryhard">Very Hard</option>
+                <option value="custom">Custom</option>
+              </select>
+            </label>
+            <div class="small">Current: <span id="currentDifficulty">Normal</span></div>
+          </div>
+
+          <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
+            <label class="inline">Active (green) ms:
+              <input id="activeMs" type="number" value="1200" style="width:90px; margin-left:6px">
+            </label>
+
+            <div style="display:flex; gap:8px; align-items:center;">
+              <label class="inline small">Wait Min:
+                <input id="waitMin" type="number" value="3000" style="width:90px; margin-left:6px">
+              </label>
+              <label class="inline small">Wait Max:
+                <input id="waitMax" type="number" value="6000" style="width:90px; margin-left:6px">
+              </label>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
+            <div style="flex:1;">
+              <label class="small">Active ms (slider)</label>
+              <input id="activeRange" type="range" min="200" max="2500" step="50" value="1200" style="width:100%">
+            </div>
+            <div style="width:10px"></div>
+            <div style="flex:1;">
+              <label class="small">Wait range (min/max)</label>
+              <input id="waitMinRange" type="range" min="1000" max="8000" step="100" value="3000" style="width:48%; display:inline-block">
+              <input id="waitMaxRange" type="range" min="1000" max="10000" step="100" value="6000" style="width:48%; display:inline-block">
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; align-items:center; justify-content:space-between;">
+            <label class="inline">Gap:
+              <input id="gapRange" type="number" min="0" max="40" value="10" style="width:70px; margin-left:6px"> px
+            </label>
+
+            <div style="text-align:right" class="small">
+              <div>Tip: choosing Custom lets you edit the times; editing any value switches to Custom.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/*
+  GK Dive Reaction Minigame — low dives are ruled out while SPACE is held.
+  - Low dives require SPACE NOT pressed; high dives require SPACE pressed.
+  - Other behavior (difficulty UI, wait randomization, persisting settings) preserved.
+*/
+
+const squares = Array.from(document.querySelectorAll('.sq'));
+const msg = document.getElementById('message');
+const statsEl = document.getElementById('stats');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+
+const activeMsInput = document.getElementById('activeMs');
+const activeRange = document.getElementById('activeRange');
+const waitMinInput = document.getElementById('waitMin');
+const waitMaxInput = document.getElementById('waitMax');
+const waitMinRange = document.getElementById('waitMinRange');
+const waitMaxRange = document.getElementById('waitMaxRange');
+
+const difficultySelect = document.getElementById('difficultySelect');
+const currentDifficulty = document.getElementById('currentDifficulty');
+
+const ratioSelect = document.getElementById('ratioSelect');
+const gapRange = document.getElementById('gapRange');
+
+let running = false;
+let activeIndex = -1;
+let timerId = null;
+let nextId = null;
+let activeSince = 0;
+let attempts = 0, successes = 0, failures = 0, bestRT = Infinity, lastRT = null;
+
+const state = {
+  rightDown: false,
+  mKey: false,
+  a: false,
+  d: false,
+  space: false
+};
+
+const mapping = [
+  /* tl */ {a:true, d:false, space:true},
+  /* tr */ {a:false, d:true,  space:true},
+  /* bl */ {a:true,  d:false, space:false},
+  /* br */ {a:false, d:true,  space:false}
+];
+
+const PRESETS = {
+  easy:     { activeMs: 1800, waitMin: 2000, waitMax: 4000 },
+  normal:   { activeMs: 1200, waitMin: 3000, waitMax: 6000 },
+  hard:     { activeMs: 800,  waitMin: 3000, waitMax: 6000 },
+  veryhard: { activeMs: 600,  waitMin: 2000, waitMax: 4000 }
+};
+
+function loadSettings(){ try { const raw = localStorage.getItem('gk-reaction-settings'); if(raw) return JSON.parse(raw); } catch(e){} return null; }
+function saveSettings(s){ try { localStorage.setItem('gk-reaction-settings', JSON.stringify(s)); } catch(e){} }
+
+function applyPreset(name){
+  const p = PRESETS[name];
+  if(!p) return;
+  activeMsInput.value = p.activeMs;
+  activeRange.value = p.activeMs;
+  waitMinInput.value = p.waitMin;
+  waitMaxInput.value = p.waitMax;
+  waitMinRange.value = p.waitMin;
+  waitMaxRange.value = p.waitMax;
+  difficultySelect.value = name;
+  currentDifficulty.textContent = name[0].toUpperCase() + name.slice(1);
+  setCustomEditable(false);
+  persistSettings();
+}
+
+function setCustomEditable(enabled){
+  activeMsInput.disabled = !enabled;
+  activeRange.disabled = !enabled;
+  waitMinInput.disabled = !enabled;
+  waitMaxInput.disabled = !enabled;
+  waitMinRange.disabled = !enabled;
+  waitMaxRange.disabled = !enabled;
+}
+
+function persistSettings(){
+  const s = {
+    difficulty: difficultySelect.value,
+    activeMs: Number(activeMsInput.value) || 1200,
+    waitMin: Number(waitMinInput.value) || 3000,
+    waitMax: Number(waitMaxInput.value) || 6000,
+    gap: Number(gapRange.value) || 10,
+    ratio: ratioSelect.value || '16x9'
+  };
+  saveSettings(s);
+}
+
+const saved = loadSettings();
+if(saved){
+  activeMsInput.value = saved.activeMs ?? 1200;
+  activeRange.value = saved.activeMs ?? 1200;
+  waitMinInput.value = saved.waitMin ?? 3000;
+  waitMinRange.value = saved.waitMin ?? 3000;
+  waitMaxInput.value = saved.waitMax ?? 6000;
+  waitMaxRange.value = saved.waitMax ?? 6000;
+  gapRange.value = saved.gap ?? 10;
+  ratioSelect.value = saved.ratio ?? '16x9';
+  if(saved.difficulty && PRESETS[saved.difficulty]){
+    difficultySelect.value = saved.difficulty;
+    setCustomEditable(false);
+    currentDifficulty.textContent = saved.difficulty[0].toUpperCase() + saved.difficulty.slice(1);
+  } else {
+    difficultySelect.value = 'custom';
+    setCustomEditable(true);
+    currentDifficulty.textContent = 'Custom';
+  }
+} else {
+  applyPreset('normal');
+  gapRange.value = 10;
+  ratioSelect.value = '16x9';
+  persistSettings();
+}
+
+function updateStats(){
+  statsEl.innerHTML = `Attempts: ${attempts}<br>Successes: ${successes}<br>Failures: ${failures}<br>Best RT: ${isFinite(bestRT)?bestRT+' ms':'- ms'}<br>Last RT: ${lastRT!==null?lastRT+' ms':'- ms'}`;
+}
+
+function setMsg(text, cls){ msg.textContent = text; msg.className = cls||''; }
+
+function clearActive(){
+  if(activeIndex >= 0) squares[activeIndex].classList.remove('active');
+  activeIndex = -1;
+  activeSince = 0;
+  if(timerId){ clearTimeout(timerId); timerId = null;}
+}
+
+function randomDelay(min=600,max=1600){ return Math.floor(Math.random()*(max-min)+min); }
+
+function getWaitMinMax(){
+  let min = Number(waitMinInput.value) || 3000;
+  let max = Number(waitMaxInput.value) || 6000;
+  if(min > max){ const t = min; min = max; max = t; waitMinInput.value = min; waitMaxInput.value = max; waitMinRange.value = min; waitMaxRange.value = max; }
+  return {min, max};
+}
+function getActiveMs(){ return Math.max(100, Number(activeMsInput.value) || 1200); }
+
+function activateRandom(){
+  clearActive();
+  activeIndex = Math.floor(Math.random()*4);
+  squares[activeIndex].classList.add('active');
+  activeSince = performance.now();
+  setMsg('GO! React now', 'ok');
+  const activeMs = getActiveMs();
+  timerId = setTimeout(()=> {
+    attempts++;
+    failures++;
+    setMsg('Too slow — failure', 'bad');
+    updateStats();
+    clearActive();
+    scheduleNext();
+  }, activeMs);
+}
+
+function scheduleNext(){
+  if(!running) return;
+  const {min, max} = getWaitMinMax();
+  const delay = randomDelay(min, max);
+  nextId = setTimeout(()=> activateRandom(), delay);
+  setMsg(`Waiting ${Math.round(delay)} ms before next`, '');
+}
+
+/* UPDATED: space logic changed so that low dives require SPACE NOT pressed.
+   spaceOK is true only when:
+   - For high dives (spaceReq === true): haveSpace must be true.
+   - For low dives (spaceReq === false): haveSpace must be false.
+*/
+function checkCombination(){
+  if(activeIndex < 0) return;
+  const req = mapping[activeIndex];
+  const hasM2 = state.rightDown || state.mKey;
+  const haveA = state.a;
+  const haveD = state.d;
+  const haveSpace = state.space;
+
+  const leftReq = req.a;
+  const rightReq = req.d;
+  const spaceReq = req.space;
+
+  const directionalOK = (leftReq && haveA) || (rightReq && haveD);
+  const spaceOK = spaceReq ? haveSpace : !haveSpace; // <-- changed line
+
+  if(hasM2 && directionalOK && spaceOK){
+    const rt = Math.round(performance.now() - activeSince);
+    attempts++;
+    successes++;
+    lastRT = rt;
+    if(rt < bestRT) bestRT = rt;
+    setMsg(`Success! RT ${rt} ms`, 'ok');
+    updateStats();
+    clearActive();
+    if(running) nextId = setTimeout(()=> activateRandom(), 380 + Math.random()*520);
+  }
+}
+
+/* Input handlers */
+window.addEventListener('keydown', e=>{
+  const k = e.key.toLowerCase();
+  if(k === 'a') state.a = true;
+  if(k === 'd') state.d = true;
+  if(k === 'm') state.mKey = true;
+  if(e.code === 'Space') { state.space = true; e.preventDefault(); }
+  checkCombination();
+});
+window.addEventListener('keyup', e=>{
+  const k = e.key.toLowerCase();
+  if(k === 'a') state.a = false;
+  if(k === 'd') state.d = false;
+  if(k === 'm') state.mKey = false;
+  if(e.code === 'Space') { state.space = false; e.preventDefault(); }
+});
+
+window.addEventListener('mousedown', e=>{
+  if(e.button === 2){ state.rightDown = true; checkCombination(); }
+});
+window.addEventListener('mouseup', e=>{ if(e.button === 2) state.rightDown = false; });
+window.addEventListener('contextmenu', e=> e.preventDefault());
+
+squares.forEach((sq, i)=>{
+  sq.addEventListener('click', ()=> {
+    if(!running) return;
+    clearTimeout(nextId); nextId = null;
+    clearActive();
+    activeIndex = i;
+    squares[activeIndex].classList.add('active');
+    activeSince = performance.now();
+    const activeMs = getActiveMs();
+    timerId = setTimeout(()=> {
+      attempts++; failures++; updateStats(); clearActive(); scheduleNext();
+    }, activeMs);
+  });
+});
+
+/* Start/Stop */
+startBtn.addEventListener('click', ()=>{
+  if(running) return;
+  running = true;
+  startBtn.disabled = true;
+  stopBtn.disabled = false;
+  attempts = successes = failures = 0; bestRT = Infinity; lastRT = null;
+  updateStats();
+  setMsg('Starting...', '');
+  const {min, max} = getWaitMinMax();
+  nextId = setTimeout(()=> activateRandom(), randomDelay(min, max));
+});
+stopBtn.addEventListener('click', ()=>{
+  running = false;
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  clearTimeout(timerId); clearTimeout(nextId);
+  clearActive();
+  setMsg('Stopped', '');
+});
+
+/* Difficulty & controls logic (same as previous) */
+difficultySelect.addEventListener('change', (e)=>{
+  const val = e.target.value;
+  if(PRESETS[val]) applyPreset(val);
+  else if(val === 'custom'){ setCustomEditable(true); currentDifficulty.textContent = 'Custom'; }
+  persistSettings();
+});
+
+function applyPreset(name){
+  const p = PRESETS[name];
+  if(!p) return;
+  activeMsInput.value = p.activeMs;
+  activeRange.value = p.activeMs;
+  waitMinInput.value = p.waitMin;
+  waitMaxInput.value = p.waitMax;
+  waitMinRange.value = p.waitMin;
+  waitMaxRange.value = p.waitMax;
+  difficultySelect.value = name;
+  currentDifficulty.textContent = name[0].toUpperCase() + name.slice(1);
+  setCustomEditable(false);
+  persistSettings();
+}
+
+function switchToCustom(){
+  if(difficultySelect.value !== 'custom'){
+    difficultySelect.value = 'custom';
+    currentDifficulty.textContent = 'Custom';
+    setCustomEditable(true);
+  }
+}
+
+activeMsInput.addEventListener('input', (e)=>{ const v = Number(e.target.value) || 1200; activeRange.value = Math.max(Number(activeRange.min), Math.min(Number(activeRange.max), v)); switchToCustom(); persistSettings(); });
+activeRange.addEventListener('input', (e)=>{ const v = Number(e.target.value); activeMsInput.value = v; switchToCustom(); persistSettings(); });
+
+waitMinInput.addEventListener('input', (e)=>{ let v = Number(e.target.value) || 3000; waitMinRange.value = Math.max(Number(waitMinRange.min), Math.min(Number(waitMinRange.max), v)); if(v > Number(waitMaxInput.value)) { waitMaxInput.value = v; waitMaxRange.value = v; } switchToCustom(); persistSettings(); });
+waitMaxInput.addEventListener('input', (e)=>{ let v = Number(e.target.value) || 6000; waitMaxRange.value = Math.max(Number(waitMaxRange.min), Math.min(Number(waitMaxRange.max), v)); if(v < Number(waitMinInput.value)) { waitMinInput.value = v; waitMinRange.value = v; } switchToCustom(); persistSettings(); });
+waitMinRange.addEventListener('input', (e)=>{ const v = Number(e.target.value); waitMinInput.value = v; if(v > Number(waitMaxInput.value)){ waitMaxInput.value = v; waitMaxRange.value = v; } switchToCustom(); persistSettings(); });
+waitMaxRange.addEventListener('input', (e)=>{ const v = Number(e.target.value); waitMaxInput.value = v; if(v < Number(waitMinInput.value)){ waitMinInput.value = v; waitMinRange.value = v; } switchToCustom(); persistSettings(); });
+
+gapRange.addEventListener('input', (e)=> { document.documentElement.style.setProperty('--gap', e.target.value + 'px'); switchToCustom(); persistSettings(); });
+ratioSelect.addEventListener('change', (e)=> { document.documentElement.style.setProperty('--grid-w', e.target.value.split('x')[0]); document.documentElement.style.setProperty('--grid-h', e.target.value.split('x')[1]); persistSettings(); });
+
+document.documentElement.style.setProperty('--gap', gapRange.value + 'px');
+document.documentElement.style.setProperty('--grid-w', ratioSelect.value.split('x')[0]);
+document.documentElement.style.setProperty('--grid-h', ratioSelect.value.split('x')[1]);
+
+updateStats();
+setMsg('Idle — press Start', '');
+</script>
+</body>
+</html>
